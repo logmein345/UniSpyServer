@@ -1,5 +1,6 @@
 import frontends.gamespy.library.abstractions.contracts as lib
 import xml.etree.ElementTree as ET
+from defusedxml.ElementTree import fromstring
 
 from frontends.gamespy.protocols.web_services.aggregations.exceptions import WebException
 from frontends.gamespy.protocols.web_services.aggregations.soap_envelop import SoapEnvelop
@@ -14,7 +15,7 @@ class RequestBase(lib.RequestBase):
         super().__init__(raw_request)
 
     def parse(self) -> None:
-        xelements = ET.fromstring(self.raw_request)
+        xelements = fromstring(self.raw_request)
         self._content_element = xelements[0][0]
 
 
