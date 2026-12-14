@@ -35,7 +35,6 @@ class AdHocRequestBase(RequestBase):
 
 
 class SendMessageRequest(AdHocRequestBase):
-    prefix_message: str
     client_message: str
 
 

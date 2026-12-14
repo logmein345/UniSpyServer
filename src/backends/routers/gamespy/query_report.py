@@ -4,7 +4,7 @@ from backends.protocols.gamespy.query_report.broker import MANAGER, launch_brock
 from backends.protocols.gamespy.query_report.handlers import (
     AvaliableHandler, HeartbeatHandler, KeepAliveHandler, LegacyHeartbeatHandler)
 from backends.protocols.gamespy.query_report.requests import (
-    AvaliableRequest, ChallengeRequest, ClientMessageRequest, EchoRequest, HeartBeatRequest, KeepAliveRequest, LegacyHeartbeatRequest)
+    AvaliableRequest, ChallengeRequest, ClientMessageAckRequest, EchoRequest, HeartBeatRequest, KeepAliveRequest, LegacyHeartbeatRequest)
 from backends.urls import QUERY_REPORT
 
 
@@ -36,8 +36,8 @@ def available(request: AvaliableRequest) -> OKResponse:
 
 
 @router.post(f"{QUERY_REPORT}/ClientMessageAckHandler", responses=RESPONSES_DEF)
-def client_message(request: ClientMessageRequest) -> OKResponse:
-    raise NotImplementedError()
+def client_message(request: ClientMessageAckRequest) -> OKResponse:
+    return OKResponse()
 
 
 @router.post(f"{QUERY_REPORT}/EchoHandler", responses=RESPONSES_DEF)

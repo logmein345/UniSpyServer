@@ -18,7 +18,7 @@ class WebsocketManager(WsManager):
 
 def handle_client_message(message: str):
     try:
-        request = ClientMessageRequest.model_validate(message)
+        request = ClientMessageRequest.model_validate_json(message)
         handler = ClientMessageHandler(request)
         handler.handle()
     except Exception as e:

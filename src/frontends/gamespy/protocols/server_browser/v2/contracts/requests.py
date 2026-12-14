@@ -56,7 +56,6 @@ class ServerListRequest(ServerListUpdateOptionRequestBase):
 
 
 class SendMessageRequest(AdHocRequestBase):
-    prefix_message: bytes
     client_message: bytes
     natneg_cookie: int
 
@@ -66,8 +65,37 @@ class SendMessageRequest(AdHocRequestBase):
 
     def parse(self) -> None:
         super().parse()
+
+        if self.request_length != len(self.raw_request):
+            raise SBException("Incomplete SendMessage packet")
+
+        if len(self.raw_request) <= 9:
+            raise SBException("Empty SendMessage payload")
+
         self.client_message = self.raw_request[9:]
-        self.natneg_cookie = int.from_bytes(self.client_message[6:10])
+        self.natneg_cookie = 0
+
+        # Extract the cookie from NAT negotiation messages.
+        if self.client_message.startswith(bytes.fromhex("FDFC1E666AB2")):
+            if len(self.client_message) < 10:
+                raise SBException("Incomplete NAT negotiation cookie")
+
+            self.natneg_cookie = int.from_bytes(
+                self.client_message[6:10], "big"
+            )
+
+    def to_dict(self) -> dict:
+        import base64
+
+        result = super().to_dict()
+        result["client_message"] = (
+            "base64:" +
+            base64.b64encode(
+                self.client_message
+            ).decode("ascii")
+        )
+        return result
+
 
 
 class ServerInfoRequest(AdHocRequestBase):

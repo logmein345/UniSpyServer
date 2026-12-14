@@ -1,6 +1,6 @@
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from backends.library.abstractions.contracts import RESPONSES_DEF, OKResponse
-from backends.protocols.gamespy.server_browser.handlers import P2PGroupRoomListHandler, ServerFullInfoListHandler, ServerInfoHandler, ServerMainListHandler
+from backends.protocols.gamespy.server_browser.handlers import P2PGroupRoomListHandler, ServerFullInfoListHandler, ServerInfoHandler, ServerMainListHandler, SendMessageHandler
 from backends.protocols.gamespy.server_browser.requests import SendMessageRequest, ServerInfoRequest, ServerListRequest
 from backends.protocols.gamespy.server_browser.responses import P2PGroupRoomListResponse, ServerFullInfoListResponse, ServerInfoResponse, ServerMainListResponse
 from backends.urls import SERVER_BROWSER_V2
@@ -30,7 +30,9 @@ def check(websocket: WebSocket):
 
 @router.post(f"{SERVER_BROWSER_V2}/SendMessageHandler", responses=RESPONSES_DEF)
 def send_message(request: SendMessageRequest) -> OKResponse:
-    raise NotImplementedError()
+    handler = SendMessageHandler(request)
+    handler.handle()
+    return handler.response
 
 
 @router.post(f"{SERVER_BROWSER_V2}/P2PGroupRoomListHandler", responses=RESPONSES_DEF)
