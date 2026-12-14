@@ -27,6 +27,7 @@ class ClientBase:
     is_log_raw: bool
     # class static property
     pool: dict[str, "ClientBase"] = {}
+    _pool_lock = threading.Lock()
 
     """
     Note: initialize in child class as class static member 
@@ -51,15 +52,15 @@ class ClientBase:
         self._log_prefix = f"[{self.connection.ip_endpoint}]"
 
     def on_connected(self) -> None:
-        lock = threading.Lock()
-        with lock:
+        with ClientBase._pool_lock:
             ClientBase.pool[self.connection.ip_endpoint] = self
         self.log_debug("client connected")
 
     def on_disconnected(self) -> None:
-        lock = threading.Lock()
-        with lock:
-            del ClientBase.pool[self.connection.ip_endpoint]
+        with ClientBase._pool_lock:
+            endpoint = self.connection.ip_endpoint
+            if ClientBase.pool.get(endpoint) is self:
+                ClientBase.pool.pop(endpoint, None)
         self.log_debug("client disconnected")
 
     def _create_switcher(self, buffer: bytes) -> "SwitcherBase":  # type: ignore

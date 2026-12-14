@@ -56,8 +56,10 @@ class Client(ClientBase):
         super().on_connected()
 
     def on_disconnected(self) -> None:
-        self.stop_brocker()
-        super().on_disconnected()
+        try:
+            self.stop_brocker()
+        finally:
+            super().on_disconnected()
 
     def start_brocker(self):
         self.brocker = WebSocketBrocker(
@@ -68,8 +70,11 @@ class Client(ClientBase):
         self.brocker.subscribe()
 
     def stop_brocker(self):
-        assert self.brocker is not None
-        self.brocker.unsubscribe()
+        broker = self.brocker
+        self.brocker = None
+
+        if broker is not None:
+            broker.unsubscribe()
 
     def _process_brocker_message(self, message: str):
         # responsible for receive message and send out

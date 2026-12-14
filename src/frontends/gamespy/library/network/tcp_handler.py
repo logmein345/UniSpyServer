@@ -1,5 +1,6 @@
 import socket
 import socketserver
+import logging
 
 from frontends.gamespy.library.abstractions.client import ClientBase
 from frontends.gamespy.library.abstractions.connections import (
@@ -35,19 +36,36 @@ class TcpHandler(socketserver.BaseRequestHandler):
     def handle(self) -> None:
         self.conn = TcpConnection(
             self, *self.server.unispy_params)  # type: ignore
-        self.conn.on_connected()
-        while True:
-            try:
-                data = self.request.recv(DATA_SIZE)
-                # ignore disconnect data
+        try:
+            self.conn.on_connected()
+
+            while True:
+                try:
+                    data = self.request.recv(DATA_SIZE)
+                except OSError:
+                    break
+
                 if not data:
                     break
-                self.conn.on_received(data)
-            except ConnectionResetError:
+
+                try:
+                    self.conn.on_received(data)
+                except OSError:
+                    break
+                except Exception:
+                    logging.getLogger(__name__).exception(
+                        "TCP request processing failed"
+                    )
+
+        finally:
+            try:
                 self.conn.on_disconnected()
-            except Exception as e:
-                print(e)
-        pass
+            except Exception:
+                logging.getLogger(__name__).exception(
+                    "TCP disconnect cleanup failed"
+                )
+            finally:
+                self.request.close()
 
 
 class TcpServer(NetworkServerBase):
