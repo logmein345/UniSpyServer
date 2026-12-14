@@ -25,7 +25,7 @@ from frontends.gamespy.protocols.server_browser.v2.aggregations.exceptions impor
 
 
 def __expire_time():
-    return datetime.now() - timedelta(5)
+    return datetime.now() - timedelta(minutes=5)
 
 
 def get_peer_staging_channels(
