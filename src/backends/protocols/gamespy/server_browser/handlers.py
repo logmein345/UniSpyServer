@@ -78,7 +78,12 @@ class ServerMainListHandler(HandlerBase):
         # we just need server data
         for cache in self._caches:
             filtered_data = {}
-            for key in self._request.keys:
+            protocol_keys = (
+                "natneg",
+                "localip0",
+                "localport",
+            )
+            for key in list(self._request.keys) + list(protocol_keys):
                 if key in cache.data:
                     filtered_data[key] = cache.data[key]
             cache.data = filtered_data
