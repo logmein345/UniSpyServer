@@ -63,9 +63,9 @@ class Users(Base):
     password: Column[str] = Column(String, nullable=False)
     emailverified: Column[bool] = Column(Boolean, default=True, nullable=False)
     lastip: Column[str] = Column(INET)
-    lastonline: Column[datetime] = Column(DateTime, default=datetime.now())
+    lastonline: Column[datetime] = Column(DateTime, default=datetime.now)
     createddate: Column[datetime] = Column(
-        DateTime, default=datetime.now(), nullable=False
+        DateTime, default=datetime.now, nullable=False
     )
     banned: Column[bool] = Column(Boolean, default=False, nullable=False)
     deleted: Column[bool] = Column(Boolean, default=False, nullable=False)
@@ -164,7 +164,7 @@ class Messages(Base):
     type = Column(Integer)
     from_user = Column(Integer, nullable=False)
     to_user = Column(Integer, nullable=False)
-    date = Column(DateTime, nullable=False, default=datetime.now())
+    date = Column(DateTime, nullable=False, default=datetime.now)
     message = Column(Text, nullable=False)
 
 
@@ -182,7 +182,7 @@ class PStorage(Base):
     ptype = Column(Integer, nullable=False)
     dindex = Column(Integer, nullable=False)
     data = Column(String, nullable=False)
-    update_time = Column(DateTime, nullable=False, default=datetime.now())
+    update_time = Column(DateTime, nullable=False, default=datetime.now)
 
 
 class GameStatusSnapShot(Base):
@@ -192,7 +192,7 @@ class GameStatusSnapShot(Base):
     session_key = Column(String)
     game_name = Column(String)
     game_data = Column(JSONB)
-    update_time = Column(DateTime, nullable=False, default=datetime.now())
+    update_time = Column(DateTime, nullable=False, default=datetime.now)
 
 
 class SakeStorage(Base):
@@ -216,7 +216,7 @@ class InitPacketCaches(Base):
     public_port = Column(Integer, nullable=False)
     private_ip = Column(String, nullable=False)
     private_port = Column(Integer, nullable=False)
-    update_time = Column(DateTime, nullable=False, default=datetime.now())
+    update_time = Column(DateTime, nullable=False, default=datetime.now)
 
 
 class NatResultCaches(Base):
@@ -231,7 +231,7 @@ class NatResultCaches(Base):
     port_type = Column(IntEnum(NatPortType), nullable=False)
     client_index = Column(IntEnum(NatClientIndex), nullable=False)
     game_name = Column(String, nullable=True)
-    update_time = Column(DateTime, nullable=False, default=datetime.now())
+    update_time = Column(DateTime, nullable=False, default=datetime.now)
 
 
 class RelayServerCaches(Base):
@@ -241,7 +241,7 @@ class RelayServerCaches(Base):
     public_ip = Column(String, nullable=False)
     public_port = Column(Integer, nullable=False)
     client_count = Column(Integer, nullable=False)
-    update_time = Column(DateTime, nullable=False, default=datetime.now())
+    update_time = Column(DateTime, nullable=False, default=datetime.now)
 
 
 class ChatChannelCaches(Base):
@@ -260,7 +260,7 @@ class ChatChannelCaches(Base):
     invited_nicks = Column(JSONB, default=[])
     modes = Column(JSONB, default=[])
     banned_nicks = Column(JSONB, default=[])
-    update_time = Column(DateTime, nullable=False, default=datetime.now())
+    update_time = Column(DateTime, nullable=False, default=datetime.now)
 
 
 class ChatUserCaches(Base):
@@ -277,7 +277,7 @@ class ChatUserCaches(Base):
     remote_port = Column(Integer, nullable=False)
     websocket_address = Column(String, nullable=False)
     key_value = Column(JSONB, default={})
-    update_time = Column(DateTime, nullable=False, default=datetime.now())
+    update_time = Column(DateTime, nullable=False, default=datetime.now)
 
 
 class ChatChannelUserCaches(Base):
@@ -297,7 +297,7 @@ class ChatChannelUserCaches(Base):
         String, ForeignKey("chat_channel_caches.channel_name"), nullable=False
     )
     server_id = Column(UUID, nullable=False)
-    update_time = Column(DateTime, nullable=False, default=datetime.now())
+    update_time = Column(DateTime, nullable=False, default=datetime.now)
     # can we directly store the flags?
     is_voiceable = Column(Boolean, nullable=False)
     is_channel_operator = Column(Boolean, nullable=False)
@@ -318,7 +318,7 @@ class GameServerCaches(Base):
     status = Column(IntEnum(GameServerStatus))
     data = Column(JSONB, nullable=False, default={})
     avaliable = Column(Boolean, nullable=True)
-    update_time = Column(DateTime, nullable=False, default=datetime.now())
+    update_time = Column(DateTime, nullable=False, default=datetime.now)
 
 
 class FrontendInfo(Base):
@@ -329,7 +329,7 @@ class FrontendInfo(Base):
     external_ip = Column(String, nullable=False)
     listening_ip = Column(INET, nullable=False)
     listening_port = Column(Integer, nullable=False)
-    update_time = Column(DateTime, nullable=False, default=datetime.now())
+    update_time = Column(DateTime, nullable=False, default=datetime.now)
 
 
 ENGINE = create_engine(CONFIG.postgresql.url)
