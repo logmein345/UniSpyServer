@@ -80,13 +80,15 @@ class ServiceBase:
     def get_data_from_backends(url: str, json_str: str):
         try:
             # post our server config to backends to register
-            resp = requests.post(url=url, data=json_str)
+            resp = requests.post(url=url, data=json_str, timeout=(5, 15))
 
             data = resp.json()
             if resp.status_code != 200:
                 raise UniSpyException(data["message"])
             else:
                 return data
+        except requests.exceptions.Timeout as ex:
+            raise UniSpyException("backend request timed out") from ex
         except requests.ConnectionError:
             raise UniSpyException(
                 f"backend server: {CONFIG.backend.url} not available."
