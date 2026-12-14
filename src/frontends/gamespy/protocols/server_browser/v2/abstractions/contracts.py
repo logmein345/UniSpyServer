@@ -33,7 +33,7 @@ class RequestBase(lib.RequestBase):
 
     def parse(self) -> None:
         self.request_length = int.from_bytes(
-            self.raw_request[:2], byteorder="little")
+            self.raw_request[:2], byteorder="big")
         self.command_name = RequestType(self.raw_request[2])
 
 

@@ -26,6 +26,41 @@ class Client(ClientBase):
         super().__init__(connection, server_config, logger)
         self.is_log_raw = True
         self.info = ClientInfo()
+        self._receive_buffer = bytearray()
+
+    def on_received(self, buffer: bytes) -> None:
+        if not isinstance(buffer, bytes):
+            raise TypeError("SBv2 receive buffer must be bytes")
+
+        self._receive_buffer.extend(buffer)
+
+        while len(self._receive_buffer) >= 2:
+            packet_length = int.from_bytes(
+                self._receive_buffer[:2], "big"
+            )
+
+            if packet_length < 3:
+                self.log_error(
+                    f"Invalid SBv2 packet length: {packet_length}"
+                )
+                self._receive_buffer.clear()
+                self.connection.disconnect()
+                return
+
+            if len(self._receive_buffer) < packet_length:
+                self.log_debug(
+                    f"SBv2 partial packet: "
+                    f"{len(self._receive_buffer)}/{packet_length} bytes"
+                )
+                return
+
+            packet = bytes(
+                self._receive_buffer[:packet_length]
+            )
+            del self._receive_buffer[:packet_length]
+
+            super().on_received(packet)
+
 
     def _create_switcher(self, buffer: bytes) -> "SwitcherBase":
         from frontends.gamespy.protocols.server_browser.v2.applications.switcher import Switcher

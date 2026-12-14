@@ -13,7 +13,7 @@ from frontends.gamespy.protocols.server_browser.v2.aggregations.exceptions impor
 
 class ServerListRequest(ServerListUpdateOptionRequestBase):
     def parse(self) -> None:
-        self.command_name = RequestType(self.raw_request[0])
+        self.command_name = RequestType(self.raw_request[2])
         if self.command_name != RequestType.SERVER_LIST_REQUEST:
             raise SBException("raw request is not valid server list request")
         self.request_version = int(self.raw_request[2])
