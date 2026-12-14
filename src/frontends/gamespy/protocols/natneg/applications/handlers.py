@@ -123,6 +123,7 @@ class InitHandler(CmdHandlerBase):
     def __init__(self, client: Client, request: InitRequest) -> None:
         assert isinstance(request, InitRequest)
         super().__init__(client, request)
+        self._is_fetching = False
 
     def _response_construct(self):
         """

@@ -10,6 +10,7 @@ from backends.protocols.gamespy.natneg.responses import ConnectResponse
 from frontends.gamespy.protocols.natneg.aggregations.enums import (
     ConnectPacketStatus,
     NatClientIndex,
+    NatPortType,
 )
 from frontends.gamespy.protocols.natneg.aggregations.exceptions import NatNegException
 from frontends.gamespy.protocols.natneg.contracts.results import ConnectResult
@@ -88,6 +89,49 @@ class ConnectHandler(HandlerBase):
             return
         else:
             self._is_valid = True
+
+        # Version 2: attempt direct UDP negotiation first.
+        if self._request.version == 2:
+            for infos in (init_infos_1, init_infos_2):
+                ports = {info.port_type for info in infos}
+
+                required = {NatPortType.NN1, NatPortType.NN2}
+                if self._request.use_game_port:
+                    required.add(NatPortType.GP)
+
+                if len(infos) < 3 or not required.issubset(ports):
+                    self._is_valid = False
+                    return
+
+                if any(info.version != 2 for info in infos):
+                    self._is_valid = False
+                    return
+
+            self._helper1 = NatProtocolHelper(init_infos_1)
+            self._helper2 = NatProtocolHelper(init_infos_2)
+
+            # Ensure the requesting endpoint belongs to this session.
+            current = self._helper1.address_infos.get(
+                self._request.port_type
+            )
+
+            if (
+                current is None
+                or current.public_ip != self._request.client_ip
+                or current.public_port != self._request.client_port
+            ):
+                self._is_valid = False
+                return
+
+            self._strategy = NatStrategy.USE_PUBLIC_IP
+
+            self.logger.info(
+                f"NAT v2 direct: cookie={self._request.cookie} "
+                f"index={self._request.client_index} "
+                f"peer={self._helper2.public_ip}:"
+                f"{self._helper2.public_port}"
+            )
+            return
 
         assert isinstance(init_infos_1[0].public_ip, str)
         assert isinstance(init_infos_2[0].public_ip, str)
