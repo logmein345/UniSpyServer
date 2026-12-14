@@ -1,6 +1,6 @@
 import threading
 from uuid import UUID
-from websockets import ConnectionClosed
+from websockets import ConnectionClosed, ConnectionClosedOK
 from frontends.gamespy.library.abstractions.brocker import BrockerBase
 
 from frontends.gamespy.library.log.log_manager import GLOBAL_LOGGER
@@ -30,8 +30,12 @@ class WebSocketBrocker(BrockerBase):
             while True:
                 message = self._subscriber.recv()
                 self._call_back_func(message)
-        except ConnectionClosed:
-            GLOBAL_LOGGER.warn("backend websocket server is not avaliable")
+        except ConnectionClosedOK:
+            pass
+        except ConnectionClosed as exc:
+            GLOBAL_LOGGER.warn(
+                f"Backend WebSocket disconnected unexpectedly: {exc}"
+            )
             # raise UniSpyException("websocket connection is not established")
 
     def unsubscribe(self):
