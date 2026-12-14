@@ -1,4 +1,5 @@
 import enum
+from ipaddress import IPv4Address
 from backends.library.database.pg_orm import InitPacketCaches
 from frontends.gamespy.protocols.natneg.aggregations.enums import (
     NatClientIndex,
@@ -67,13 +68,59 @@ class NatProtocolHelper:
             raise NatNegException("Unknown natneg version")
         version = NatNegVersion(self.version)
         if version == NatNegVersion.VERSION2:
-            raise NatNegException("Version 1 not implemented")
+            self._configure_version2()
         elif version == NatNegVersion.VERSION3:
             self._validate_version3()
             NatProtocolHelper._determine_nat_type_version3(self)
         elif version == NatNegVersion.VERSION4:
             self._validate_version4()
             NatProtocolHelper._determine_nat_type_version4(self)
+
+    def _configure_version2(self):
+        required = (NatPortType.NN1, NatPortType.NN2)
+
+        if not all(p in self.address_infos for p in required):
+            raise NatNegException("Incomplete version 2 init packets")
+
+        nn1 = self.address_infos[NatPortType.NN1]
+        nn2 = self.address_infos[NatPortType.NN2]
+
+        for info in self.address_infos.values():
+            if (
+                info.cookie != nn1.cookie
+                or info.version != 2
+                or info.client_index != nn1.client_index
+                or info.use_game_port != nn1.use_game_port
+            ):
+                raise NatNegException("Inconsistent version 2 init packets")
+
+        if nn1.use_game_port:
+            endpoint = self.address_infos.get(NatPortType.GP)
+            if endpoint is None:
+                raise NatNegException("Missing gameplay endpoint")
+        else:
+            endpoint = nn2
+
+        try:
+            address = IPv4Address(endpoint.public_ip)
+        except (ValueError, TypeError):
+            raise NatNegException("Invalid public IPv4 address")
+
+        if not address.is_global:
+            raise NatNegException("Invalid public endpoint")
+
+        if not isinstance(endpoint.public_port, int) or not (
+            1 <= endpoint.public_port <= 65535
+        ):
+            raise NatNegException("Invalid public endpoint port")
+
+        self.public_ip = str(address)
+        self.public_port = endpoint.public_port
+        self.private_ip = nn2.private_ip
+        self.private_port = nn2.private_port
+
+        # Version 2 observations do not establish NAT type.
+        self.nat_type = NatType.UNKNOWN
 
     def _validate_version3(self):
         if not (
