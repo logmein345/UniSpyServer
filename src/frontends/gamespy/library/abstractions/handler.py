@@ -140,10 +140,8 @@ class CmdHandlerBase:
         try:
             response = requests.post(
                 self._url, data=json_str, headers={
-                    "Content-Type": "application/json"}, timeout=(5, 15)
+                    "Content-Type": "application/json"}
             )
-        except requests.exceptions.Timeout as ex:
-            raise UniSpyException("backend request timed out") from ex
         except requests.exceptions.ConnectionError:
             if CONFIG.unittest.is_raise_except:
                 raise UniSpyException(
