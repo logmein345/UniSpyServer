@@ -145,6 +145,12 @@ class EnctypeX(EncryptBase):
 
         return random_sum, key_position, swap_index
 
+    def decrypt(self, data: bytes) -> bytes:
+        # SBv2 client requests arrive in plaintext.
+        # EnctypeX encryption applies to outbound server responses.
+        assert isinstance(data, bytes)
+        return data
+
     def encrypt(self, plain_text: bytes):
         # skip first 14 bytes
         head_buffer = plain_text[:14]
