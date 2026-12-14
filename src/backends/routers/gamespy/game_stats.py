@@ -74,9 +74,10 @@ def get_profileid(request: GetProfileIdRequest)->GetProfileIdResponse:
 
 
 if __name__ == "__main__":
+    import os
     import uvicorn
     from fastapi import FastAPI
 
     app = FastAPI()
     app.include_router(router)
-    uvicorn.run(app, host="0.0.0.0", port=8080)
+    uvicorn.run(app, host=os.getenv("UNISPY_BACKEND_HOST", "127.0.0.1"), port=8080)
