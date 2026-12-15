@@ -29,3 +29,51 @@ class HandlerTests(unittest.IsolatedAsyncioTestCase):
         handler = KeepAliveHandler(new_req)
         handler.handle()
         self.assertIsNotNone(new_req.instant_key)
+
+
+class ShutdownHeartbeatTests(unittest.TestCase):
+    def test_shutdown_does_not_create_or_update_cache(self):
+        from unittest.mock import Mock, patch
+        from frontends.gamespy.protocols.query_report.aggregates.enums import GameServerStatus
+
+        request = HeartBeatRequest(
+            server_id="950b7638-a90d-469b-ac1f-861e63c8c613",
+            raw_request="", client_ip="192.0.2.10", client_port=12345,
+            instant_key="123456", command_name=3, game_name="mclub2pc",
+            group_id=None, status=GameServerStatus.SHUTDOWN,
+            data={"gamename": "mclub2pc", "statechanged": "2", "natneg": "1"},
+        )
+        handler = HeartbeatHandler(request)
+        handler._session = Mock()
+        module = "backends.protocols.gamespy.query_report.handlers.data"
+        with patch(module + ".clean_expired_game_server_cache"), \
+             patch(module + ".remove_shutdown_game_server_cache") as remove, \
+             patch(module + ".get_game_server_cache_by_ip_port") as lookup, \
+             patch(module + ".create_game_server_cache") as create, \
+             patch(module + ".update_game_server_cache") as update:
+            handler._data_operate()
+            remove.assert_called_once_with(
+                "192.0.2.10", 12345, "123456", "mclub2pc", handler._session
+            )
+            lookup.assert_not_called()
+            create.assert_not_called()
+            update.assert_not_called()
+
+    def test_shutdown_removal_scopes_registration_and_is_idempotent(self):
+        from unittest.mock import Mock
+        from backends.protocols.gamespy.query_report.data import remove_shutdown_game_server_cache
+
+        session = Mock()
+        query = session.query.return_value.where.return_value
+        query.delete.return_value = 0
+        remove_shutdown_game_server_cache(
+            "192.0.2.10", 12345, "123456", "mclub2pc", session
+        )
+        predicates = session.query.return_value.where.call_args.args
+        self.assertEqual(
+            {p.left.name: p.right.value for p in predicates},
+            {"host_ip_address": "192.0.2.10", "query_report_port": 12345,
+             "instant_key": "123456", "game_name": "mclub2pc"},
+        )
+        query.delete.assert_called_once_with(synchronize_session=False)
+        session.commit.assert_called_once()
