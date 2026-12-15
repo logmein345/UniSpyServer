@@ -50,6 +50,14 @@ class HeartbeatHandler(HandlerBase):
         # clean the expired server cache
         data.clean_expired_game_server_cache(self._session)
 
+        # A shutdown heartbeat is a notification, not a server advertisement.
+        if self._request.status == GameServerStatus.SHUTDOWN:
+            data.remove_shutdown_game_server_cache(
+                self._request.client_ip, self._request.client_port,
+                self._request.instant_key, self._request.game_name, self._session,
+            )
+            return
+
         cache = data.get_game_server_cache_by_ip_port(
             self._request.client_ip, self._request.client_port, self._session
         )
