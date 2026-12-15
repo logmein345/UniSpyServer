@@ -208,6 +208,19 @@ def get_server_info_with_ip_and_port(ip: str, port: int, session: Session) -> Ga
     return data
 
 
+def remove_shutdown_game_server_cache(
+    ip: str, port: int, instant_key: str, game_name: str, session: Session
+) -> None:
+    """Remove only the QR2 registration identified by the shutdown packet."""
+    session.query(GameServerCaches).where(
+        GameServerCaches.host_ip_address == ip,
+        GameServerCaches.query_report_port == port,
+        GameServerCaches.instant_key == instant_key,
+        GameServerCaches.game_name == game_name,
+    ).delete(synchronize_session=False)
+    session.commit()
+
+
 def remove_server_info(info: GameServerCaches, session: Session) -> None:
     session.delete(info)
     session.commit()
