@@ -62,3 +62,23 @@ class ResponseTests(unittest.TestCase):
 
 if __name__ == "__main__":
     ResponseTests().test_server_info_request()
+
+
+class LiveUpdatePacketTests(unittest.TestCase):
+    def test_delete_includes_length_and_port(self):
+        from frontends.gamespy.protocols.server_browser.v2.contracts.responses import DeleteServerInfoResponse
+        from frontends.gamespy.protocols.server_browser.v2.contracts.results import UpdateServerInfoResult
+        info = GameServerInfo(server_id=UUID(int=1), instant_key="test",
+                              game_name="gmtest", query_report_port=6900,
+                              update_time=datetime.now(), status=GameServerStatus.SHUTDOWN,
+                              data={}, host_ip_address="127.0.0.1")
+        response = DeleteServerInfoResponse(UpdateServerInfoResult(game_server_info=info))
+        response.build()
+        self.assertEqual(response.sending_buffer, bytes.fromhex("0009047f0000011af4"))
+
+    def test_encryption_header_only_on_first_write(self):
+        from frontends.gamespy.protocols.server_browser.v2.aggregations.encryption import EnctypeX
+        header, first, second = b"x" * 14, b"initial list", b"next update"
+        continuous = EnctypeX("xxxx", "12345678").encrypt(header + first + second)
+        split = EnctypeX("xxxx", "12345678")
+        self.assertEqual(split.encrypt(header + first) + split.encrypt(second), continuous)

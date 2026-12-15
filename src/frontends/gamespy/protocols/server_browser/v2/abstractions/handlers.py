@@ -34,6 +34,8 @@ class ServerListUpdateOptionHandlerBase(CmdHandlerBase):
     def _data_operate(self) -> None:
         # query game secret key
         super()._data_operate()
+        self._client.info.game_name = self._request.game_name
+        self._client.info.search_type = self._request.update_option
         self._client.info.client_challenge = self._request.client_challenge
         self._client.info.game_secret_key = self._result.game_secret_key
         # use secret key to construct _client.crypto
