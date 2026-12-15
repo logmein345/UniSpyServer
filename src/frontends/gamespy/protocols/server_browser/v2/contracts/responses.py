@@ -32,7 +32,8 @@ class DeleteServerInfoResponse(AdHocResponseBase):
         buffer = bytearray()
         buffer.append(ResponseType.DELETE_SERVER_MESSAGE)
         buffer.extend(self._result.game_server_info.host_ip_address_bytes)
-        self.sending_buffer = bytes(buffer)
+        buffer.extend(self._result.game_server_info.query_report_port_bytes)
+        self.sending_buffer = (len(buffer) + 2).to_bytes(2, "big") + bytes(buffer)
 
 
 class UpdateServerInfoResponse(AdHocResponseBase):
@@ -42,9 +43,10 @@ class UpdateServerInfoResponse(AdHocResponseBase):
         self._buffer = bytearray()
 
     def build(self) -> None:
+        self._buffer.clear()
         self._buffer.append(ResponseType.PUSH_SERVER_MESSAGE)
         self.__build_single_server_full_info()
-        msg_leng = bytearray(len(self._buffer).to_bytes(2, "big"))
+        msg_leng = bytearray((len(self._buffer) + 2).to_bytes(2, "big"))
         # make sure the msg_leng is at first 2 bytes
         self._buffer = msg_leng+self._buffer
         self.sending_buffer = bytes(self._buffer)
@@ -67,6 +69,7 @@ class UpdateServerInfoResponse(AdHocResponseBase):
             buffer.append(STRING_SPLITER)
             buffer.extend(get_bytes(v))
             buffer.append(STRING_SPLITER)
+        buffer.append(STRING_SPLITER)
         return buffer
 
 
