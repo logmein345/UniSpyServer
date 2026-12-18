@@ -84,7 +84,16 @@ class InitRequest(CommonRequestBase):
         self.game_name = "unknown"
 
     def parse(self) -> None:
+        if len(self.raw_request) < 15:
+            raise ValueError("Truncated NATNEG INIT")
         super().parse()
+        if self.version == 1 and len(self.raw_request) == 15:
+            # Legacy INIT does not advertise a private endpoint.
+            self.private_ip = "0.0.0.0"
+            self.private_port = 0
+            return
+        if len(self.raw_request) < 21:
+            raise ValueError("Truncated extended NATNEG INIT")
         ip_bytes = self.raw_request[15:19]
         port_bytes = self.raw_request[19:21][::-1]
         port = struct.unpack("H", port_bytes)[0]
