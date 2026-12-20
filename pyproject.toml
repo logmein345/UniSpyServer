@@ -15,3 +15,6 @@ mypy_path = "src"
 branch = true
 source = ["src"]
 omit = ["*/tests/*"]
+
+[tool.coverage.report]
+include_namespace_packages = true
