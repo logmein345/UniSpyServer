@@ -1,0 +1,79 @@
+name: UniSpy Security
+on:
+  push:
+    branches: [master, develop, 'integration/**']
+  pull_request:
+    branches: [master, develop, 'integration/**']
+  schedule:
+    - cron: '23 8 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static-analysis:
+    name: Static security analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install scanners
+        run: |
+          python3 -m venv "$RUNNER_TEMP/security-venv"
+          "$RUNNER_TEMP/security-venv/bin/pip" install semgrep==1.189.0 bandit==1.9.4
+          echo "$RUNNER_TEMP/security-venv/bin" >> "$GITHUB_PATH"
+      - name: Semgrep security rules
+        run: semgrep scan --config p/python --config p/security-audit --metrics=off --disable-version-check --severity ERROR --error --strict --no-git-ignore src tests
+      - name: Python security scan
+        if: ${{ !cancelled() }}
+        run: bandit -r src -ll -ii
+  secrets:
+    name: Secret scanning
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Gitleaks
+        run: |
+          GOBIN="$RUNNER_TEMP/security-bin" go install github.com/zricethezav/gitleaks/v8@v8.24.2
+      - name: Scan reachable Git history
+        run: |
+          set +e
+          "$RUNNER_TEMP/security-bin/gitleaks" git --redact=100 --no-banner --log-opts="--all" --report-format=json --report-path="$RUNNER_TEMP/gitleaks.json" .
+          result=$?
+          set -e
+          if [ -f "$RUNNER_TEMP/gitleaks.json" ]; then
+            python3 -c 'import json,sys; rows=json.load(open(sys.argv[1])); print(json.dumps([{k:r.get(k) for k in ("RuleID","File","StartLine","Commit","Fingerprint")} for r in rows],indent=2))' "$RUNNER_TEMP/gitleaks.json"
+          fi
+          exit "$result"
+  workflow-security:
+    name: GitHub Actions and shell checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install actionlint
+        run: GOBIN="$RUNNER_TEMP/security-bin" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - name: Check workflows
+        run: '"$RUNNER_TEMP/security-bin/actionlint" -color'
+      - name: Check shell scripts
+        if: ${{ !cancelled() }}
+        run: git ls-files -z -- '*.sh' | xargs -0 -r shellcheck --severity=error
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pip-audit
+      - run: python -m pip_audit -r src/requirements.txt -r requirements-dev.txt
