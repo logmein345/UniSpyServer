@@ -1,3 +1,5 @@
+from uuid import uuid4
+from frontends.gamespy.protocols.game_status.aggregations.exceptions import GSException
 from frontends.gamespy.protocols.game_status.abstractions.handlers import CmdHandlerBase
 from frontends.gamespy.protocols.game_status.applications.client import Client
 from frontends.gamespy.protocols.game_status.contracts.requests import AuthGameRequest, AuthPlayerRequest, GetPlayerDataRequest, GetProfileIdRequest, NewGameRequest, SetPlayerDataRequest, UpdateGameRequest
@@ -49,7 +51,37 @@ class GetProfileIdHandler(CmdHandlerBase):
         super().__init__(client, request)
 
 
-class NewGameHandler(CmdHandlerBase):
+class SnapshotHandler(CmdHandlerBase):
+    def _prepare_data(self):
+        super()._prepare_data()
+        info = self._client.info
+        if not getattr(info, "is_game_authenticated", False) or not info.game_name:
+            raise GSException("Missing game context")
+        sessions = getattr(info, "_game_snapshots", None)
+        if sessions is None:
+            sessions = info._game_snapshots = {}
+        key = self._request.session_key
+        if isinstance(self._request, NewGameRequest):
+            if len(sessions) >= 64 and key not in sessions:
+                raise GSException("Too many open games")
+            self._snapshot_id = str(uuid4())
+        else:
+            self._snapshot_id = sessions.get(key)
+            if self._snapshot_id is None:
+                raise GSException("Missing new game on this connection")
+        self._temp_data.update(snapshot_id=self._snapshot_id, game_name=info.game_name)
+
+    def _data_operate(self):
+        super()._data_operate()
+        sessions = self._client.info._game_snapshots
+        key = self._request.session_key
+        if isinstance(self._request, NewGameRequest):
+            sessions[key] = self._snapshot_id
+        elif self._request.is_done and sessions.get(key) == self._snapshot_id:
+            sessions.pop(key, None)
+
+
+class NewGameHandler(SnapshotHandler):
     _request: NewGameRequest
 
     def __init__(self, client: Client, request: NewGameRequest) -> None:
@@ -65,7 +97,7 @@ class SetPlayerDataHandler(CmdHandlerBase):
         super().__init__(client, request)
 
 
-class UpdateGameHandler(CmdHandlerBase):
+class UpdateGameHandler(SnapshotHandler):
     """
         old request "\\updgame\\\\sesskey\\%d\\done\\%d\\gamedata\\%s"
 
