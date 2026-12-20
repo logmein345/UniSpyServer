@@ -1,0 +1,60 @@
+name: UniSpy CI
+on:
+  pull_request:
+  push:
+    branches: [master, 'integration/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            src/requirements.txt
+            requirements-dev.txt
+      - run: python -m pip install -r src/requirements.txt -r requirements-dev.txt
+      - run: python -m pip check
+      - run: python -m compileall -q src tests
+      - run: python -m ruff check --select E9,F63,F7,F82 src tests
+      - run: python -m pytest -q --cov=src --cov-report=term-missing
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t unispy-ci .
+      - run: docker run --rm unispy-ci python -m pip check
+  services:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: unispy
+          POSTGRES_PASSWORD: test-only
+          POSTGRES_DB: unispy
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U unispy" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      UNISPY_TEST_SERVICES: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r src/requirements.txt -r requirements-dev.txt
+      - run: python -m pytest -q tests/integration
