@@ -1,3 +1,4 @@
+from uuid import UUID
 from pydantic import Field, model_validator
 import backends.library.abstractions.contracts as lib
 from frontends.gamespy.protocols.game_status.aggregations.enums import (
@@ -40,6 +41,9 @@ class GetProfileIdRequest(RequestBase):
 
 
 class NewGameRequest(RequestBase):
+    local_id: int | None = None
+    snapshot_id: UUID
+    game_name: str
     is_client_local_storage_available: bool
     challenge: str | None = None
     connection_id: int = Field(
@@ -59,9 +63,12 @@ class SetPlayerDataRequest(RequestBase):
 
 
 class UpdateGameRequest(RequestBase):
-    connection_id: int
+    local_id: int | None = None
+    snapshot_id: UUID
+    game_name: str
+    connection_id: int | None = None
     is_done: bool
-    is_client_local_storage_available: bool
+    is_client_local_storage_available: bool = False
     game_data: str
     game_data_dict: dict[str, str]
     session_key: str

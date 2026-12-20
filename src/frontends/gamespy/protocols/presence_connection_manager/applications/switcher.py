@@ -62,7 +62,7 @@ class Switcher(SwitcherBase):
             case RequestType.STATUSINFO:
                 return StatusInfoHandler(self._client, StatusInfoRequest(raw_request))
             case RequestType.INVITETO:
-                raise NotImplementedError(
-                    "InviteToHandler is not implemented.")
+                # Skip the unsupported invite without dropping other commands in this packet.
+                return None
             case _:
                 return None

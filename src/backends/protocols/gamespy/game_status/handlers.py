@@ -1,4 +1,5 @@
-from datetime import datetime
+from datetime import datetime, timezone
+from backends.library.database.pg_orm import GameStatusSnapShot
 from backends.library.abstractions.contracts import OKResponse
 from backends.library.abstractions.handler_base import HandlerBase
 import backends.protocols.gamespy.game_status.data as data
@@ -8,6 +9,7 @@ from backends.protocols.gamespy.game_status.requests import (
     GetPlayerDataRequest,
     GetProfileIdRequest,
     NewGameRequest,
+    UpdateGameRequest,
     SetPlayerDataRequest,
 )
 from backends.protocols.gamespy.game_status.response import AuthGameResponse, AuthPlayerResponse, GetPlayerDataResponse, GetProfileIdResponse, SetPlayerDataResponse
@@ -133,7 +135,15 @@ class NewGameHandler(HandlerBase):
     response: OKResponse
 
     def _data_operate(self):
-        self.data = data.create_new_game_data()
+        req = self._request
+        with self._session.begin():
+            self._session.add(GameStatusSnapShot(
+                connection_id=req.connection_id,
+                session_key=str(req.snapshot_id),
+                game_name=req.game_name,
+                game_data={"done": False, "updates": 0},
+                update_time=datetime.now(timezone.utc).replace(tzinfo=None),
+            ))
 
 
 class SetPlayerDataHandler(HandlerBase):
@@ -174,8 +184,26 @@ class SetPlayerDataHandler(HandlerBase):
 
 
 class UpdateGameHandler(HandlerBase):
-    _request: SetPlayerDataRequest
+    _request: UpdateGameRequest
     response: OKResponse
 
     def _data_operate(self):
-        raise NotImplementedError()
+        req = self._request
+        with self._session.begin():
+            row = (self._session.query(GameStatusSnapShot)
+                   .filter_by(session_key=str(req.snapshot_id), game_name=req.game_name)
+                   .with_for_update().one_or_none())
+            if row is None:
+                raise GSException("Unknown game snapshot")
+            if req.connection_id is not None and req.connection_id != row.connection_id:
+                raise GSException("Game connection mismatch")
+            previous = row.game_data or {}
+            if previous.get("done"):
+                raise GSException("Game already closed")
+            row.game_data = {
+                "done": req.is_done,
+                "updates": previous.get("updates", 0) + 1,
+                "fields": req.game_data_dict,
+                "raw": req.game_data,
+            }
+            row.update_time = datetime.now(timezone.utc).replace(tzinfo=None)
