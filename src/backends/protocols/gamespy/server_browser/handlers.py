@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING, cast
 from uuid import UUID
+from backends.library.database.pg_orm import Games
 from backends.library.abstractions.contracts import RequestBase
 from backends.library.abstractions.handler_base import HandlerBase
 from backends.protocols.gamespy.query_report.broker import BROCKER, MANAGER
@@ -34,6 +35,26 @@ from backends.protocols.gamespy.server_browser.responses import ServerInfoRespon
 
 
 # region Server list
+def _list_registration(request: ServerListRequest, session) -> tuple[str, str]:
+    # SBv2 sends query-for first (legacy dev_game_name), then query-from.
+    source = request.game_name
+    target = request.dev_game_name
+    if not source or target not in (source, source + "am"):
+        raise SBException("Unsupported server list game pair")
+
+    rows = session.query(Games.gamename, Games.secretkey).where(
+        Games.gamename.in_((source, target)), Games.disabled.is_(False)
+    ).all()
+    registrations = dict(rows)
+    key = registrations.get(source)
+    if len(rows) != len(registrations) or target not in registrations:
+        raise SBException("Unknown or ambiguous server list registration")
+    if not isinstance(key, str) or not key.strip():
+        raise SBException("Source game unavailable")
+    return target, key
+
+
+
 class P2PGroupRoomListHandler(HandlerBase):
     _request: ServerListRequest
     _caches: list[PeerRoomInfo]
@@ -44,10 +65,9 @@ class P2PGroupRoomListHandler(HandlerBase):
         super().__init__(request)
 
     def _data_operate(self):
-        self._secret_key = data.get_secret_key(
-            self._request.game_name, self._session)
+        target, self._secret_key = _list_registration(self._request, self._session)
         self._caches = data.get_peer_group_channel(
-            self._request.game_name, self._session)
+            target, self._session)
 
     def _result_construct(self) -> None:
         assert isinstance(self._caches, list) and all(
@@ -70,10 +90,9 @@ class ServerMainListHandler(HandlerBase):
     response: ServerMainListResponse
 
     def _data_operate(self):
-        self._secret_key = data.get_secret_key(
-            self._request.game_name, self._session)
+        target, self._secret_key = _list_registration(self._request, self._session)
         self._caches = data.get_server_info_list_with_game_name(
-            self._request.game_name, self._session
+            target, self._session
         )
         # we just need server data
         for cache in self._caches:
@@ -109,10 +128,9 @@ class ServerFullInfoListHandler(HandlerBase):
     response: ServerFullInfoListResponse
 
     def _data_operate(self):
-        self._secret_key = data.get_secret_key(
-            self._request.game_name, self._session)
+        target, self._secret_key = _list_registration(self._request, self._session)
         self._caches = data.get_server_info_list_with_game_name(
-            self._request.game_name, self._session
+            target, self._session
         )
 
     def _result_construct(self):
@@ -121,7 +139,7 @@ class ServerFullInfoListHandler(HandlerBase):
         )
         if TYPE_CHECKING:
             self._caches = cast(list[GameServerInfo], self._caches)
-        all_keys = list(self._caches[0].data.keys())
+        all_keys = list(self._caches[0].data) if self._caches else []
         self._result = ServerFullInfoListResult(
             client_remote_ip=self._request.client_ip,
             game_secret_key=self._secret_key,
