@@ -30,7 +30,7 @@
 
 # @dataclass
 # class RedisKey:
-#     type: "type"
+#     type : "type"
 #     name: str
 
 #     def __eq__(self, value: object) -> RedisQuery:
