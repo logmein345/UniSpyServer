@@ -4,3 +4,5 @@ d373c098e112fca0a7cb54a6453cca50d5112044:src/unispy:generic-api-key:49
 f2111d9da848f70979f26797d79025422087c80e:src/servers/webservices/applications/client.py:generic-api-key:15
 03fb580114c83571daeae62fb2d18900d16ba3ce:src/Servers/WebServer/src/Application/ClientInfo.cs:generic-api-key:19
 96d3bf3a47ae0b1e40aab3cf80ba9d4bc54367cd:src/Servers/WebServer/src/Entity/Structure/ClientInfo.cs:generic-api-key:9
+d2e40ce48bfbba2daac9b0fb2c25f861f83bda55:common/pg_certs/root/root.key:private-key:1
+d2e40ce48bfbba2daac9b0fb2c25f861f83bda55:common/pg_certs/server.key:private-key:1
