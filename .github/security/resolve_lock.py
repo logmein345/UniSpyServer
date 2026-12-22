@@ -19,6 +19,8 @@ pins = []
 for entry in json.loads(report.read_text())["install"]:
     name = entry["metadata"]["name"]
     version = entry["metadata"]["version"]
+    if entry.get("is_yanked"):
+        raise SystemExit(f"Yanked dependency: {name}")
     if "milvus" in re.sub(r"[-_.]+", "-", name).lower():
         raise SystemExit(f"Blocked dependency: {name}")
     info = entry["download_info"]
@@ -28,7 +30,9 @@ for entry in json.loads(report.read_text())["install"]:
         raise SystemExit(f"Unexpected package source or artifact for {name}")
     if not re.fullmatch(r"[0-9a-f]{64}", digest):
         raise SystemExit(f"No usable SHA-256 hash for {name}")
-    pins.append(f"{name}=={version} --hash=sha256:{digest}")
+    extras = entry.get("requested_extras", [])
+    extra_spec = "[" + ",".join(sorted(extras)) + "]" if extras else ""
+    pins.append(f"{name}{extra_spec}=={version} --hash=sha256:{digest}")
 if not pins:
     raise SystemExit(f"No dependencies resolved from {manifest}")
 output.write_text("\n".join(sorted(pins, key=str.lower)) + "\n")
