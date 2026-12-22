@@ -107,7 +107,6 @@ class LoginProfileRequest(AuthRequestBase):
 
 
 class LoginPS3CertRequest(AuthRequestBase):
-    ps3_cert: str
     npticket: str
 
 
