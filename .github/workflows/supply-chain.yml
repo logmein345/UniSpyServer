@@ -1,0 +1,100 @@
+name: Supply chain security
+on:
+  pull_request:
+  push:
+    branches: [master]
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  incident-indicators:
+    name: Block unwanted dependencies and incident indicators
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Search tracked files without printing contents
+        run: |
+          status=0
+          git grep -I -i -l -E 'milvus|131\.162\.125\.176' -- . \
+            ':(exclude).github/workflows/supply-chain.yml' \
+            ':(exclude).github/security/python-denylist.txt' \
+            ':(exclude).github/security/resolve_lock.py' || status=$?
+          case "$status" in
+            0) echo "::error::Blocked package or incident indicator found"; exit 1 ;;
+            1) echo "No blocked indicators in tracked files" ;;
+            *) exit "$status" ;;
+          esac
+  python-audit:
+    name: Python dependency audit (${{ matrix.manifest }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - manifest: src/requirements.txt
+            python: '3.12'
+    env:
+      PIP_CONSTRAINT: ${{ github.workspace }}/.github/security/python-denylist.txt
+      PIP_UPLOADED_PRIOR_TO: P7D
+      PIP_CONFIG_FILE: /dev/null
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install checksum-pinned pip
+        run: 'python -m pip install --require-hashes --only-binary=:all: --no-deps -r .github/security/pip-bootstrap.txt'
+      - name: Resolve project metadata without installing project dependencies
+        id: resolve
+        env:
+          MANIFEST: ${{ matrix.manifest }}
+        run: python .github/security/resolve_lock.py "$MANIFEST" "$RUNNER_TEMP/candidate/requirements.txt"
+      - name: Install checksum-verified OSV-Scanner
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            'https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64' \
+            -o "$RUNNER_TEMP/osv-scanner"
+          printf '%s  %s\n' 'fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8' "$RUNNER_TEMP/osv-scanner" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+      - name: OSV scan of exact resolved versions
+        run: '"$RUNNER_TEMP/osv-scanner" scan source --lockfile="$RUNNER_TEMP/candidate/requirements.txt"'
+      - name: Obtain and install audited-tool wheel pins
+        if: ${{ !cancelled() && steps.resolve.outcome == 'success' }}
+        id: auditor
+        run: |
+          python .github/security/resolve_lock.py .github/security/requirements-audit.txt "$RUNNER_TEMP/audit-tool/requirements.txt"
+          python -m pip install --require-hashes --only-binary=:all: -r "$RUNNER_TEMP/audit-tool/requirements.txt"
+      - name: PyPI advisory audit without project dependency installation
+        if: ${{ !cancelled() && steps.resolve.outcome == 'success' && steps.auditor.outcome == 'success' }}
+        run: python -m pip_audit --require-hashes --disable-pip -r "$RUNNER_TEMP/candidate/requirements.txt"
+      - name: Save candidate wheel pins for review
+        if: ${{ !cancelled() && steps.resolve.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: candidate-lock-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/candidate/requirements.txt
+          if-no-files-found: error
+          retention-days: 7
+  secret-scan:
+    name: Gitleaks reachable history
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install version-pinned Gitleaks
+        run: GOBIN="$RUNNER_TEMP/security-bin" go install github.com/zricethezav/gitleaks/v8@v8.24.2
+      - name: Scan history with redaction
+        run: '"$RUNNER_TEMP/security-bin/gitleaks" git --redact=100 --no-banner --log-opts="--all" .'

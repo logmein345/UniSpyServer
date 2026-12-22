@@ -8,7 +8,10 @@ WORKDIR /unispy-server
 COPY src/requirements.txt .
 
 # Install the dependencies
-RUN pip install --no-cache-dir -r requirements.txt
+COPY .github/security/pip-bootstrap.txt /tmp/pip-bootstrap.txt
+COPY .github/security/python-denylist.txt /tmp/python-denylist.txt
+RUN pip install --no-cache-dir --require-hashes --only-binary=:all: --no-deps -r /tmp/pip-bootstrap.txt \
+    && PIP_CONSTRAINT=/tmp/python-denylist.txt pip install --no-cache-dir --uploaded-prior-to=P7D -r requirements.txt
 
 RUN apt update
 RUN apt install -y curl
