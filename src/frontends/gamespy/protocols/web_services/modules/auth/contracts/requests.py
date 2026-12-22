@@ -3,6 +3,7 @@ from frontends.gamespy.protocols.web_services.modules.auth.abstractions.general 
     LoginRequestBase,
 )
 from frontends.gamespy.protocols.web_services.modules.auth.exceptions.general import AuthException
+from frontends.gamespy.protocols.web_services.modules.auth.contracts.ps3_ticket import parse_np_ticket
 
 
 class LoginProfileRequest(LoginRequestBase):
@@ -44,38 +45,23 @@ class LoginProfileWithGameIdRequest(LoginProfileRequest):
 
 
 class LoginPs3CertRequest(LoginRequestBase):
-    ps3_cert: str
     game_id: int
     npticket: str
 
     def parse(self) -> None:
         super().parse()
-        ps3_cert = self._content_element.find(
-            f".//{{{NAMESPACE}}}ps3sert")
-        if ps3_cert is None or ps3_cert.text is None:
-            raise AuthException("ps3cert is missing from the request")
-        self.ps3_cert = ps3_cert.text
-
         game_id = self._content_element.find(f".//{{{NAMESPACE}}}gameid")
         if game_id is None or game_id.text is None:
             raise AuthException("game id is missing")
-        self.game_id = int(game_id.text)
-
-        npticket = self._content_element.find(f".//{{{NAMESPACE}}}npticket")
-        if npticket is None or npticket.text is None:
-            raise AuthException("npticket is missing")
-        self.npticket = npticket.text
+        try:
+            self.game_id = int(game_id.text)
+            self.npticket = parse_np_ticket(self._content_element, NAMESPACE)
+        except ValueError:
+            raise AuthException("invalid PS3 game id or ticket transport") from None
 
 
 class LoginPs3CertWithGameIdRequest(LoginPs3CertRequest):
-    game_id: int
-
-    def parse(self) -> None:
-        super().parse()
-        game_id = self._content_element.find(f".//{{{NAMESPACE}}}gameid")
-        if game_id is None or game_id.text is None:
-            raise AuthException("game id is missing")
-        self.game_id = int(game_id.text)
+    pass
 
 
 class LoginRemoteAuthRequest(LoginRequestBase):
