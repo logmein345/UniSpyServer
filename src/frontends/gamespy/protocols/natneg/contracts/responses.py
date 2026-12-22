@@ -19,6 +19,12 @@ class InitResponse(CommonResponseBase):
         assert isinstance(result, InitResult)
         super().__init__(result)
 
+    def build(self) -> None:
+        super().build()
+        # Experimental legacy ACK: common header only.
+        if self._result.version == 1:
+            self.sending_buffer = self.sending_buffer[:15]
+
 
 class ErcAckResponse(InitResponse):
     _result: ErtAckResult

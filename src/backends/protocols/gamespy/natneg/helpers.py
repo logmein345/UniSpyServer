@@ -17,6 +17,7 @@ class NatStrategy(enum.IntEnum):
 
 
 class NatNegVersion(enum.IntEnum):
+    VERSION1 = 1
     VERSION2 = 2
     VERSION3 = 3
     VERSION4 = 4
@@ -67,7 +68,7 @@ class NatProtocolHelper:
         if self.version not in NatNegVersion:
             raise NatNegException("Unknown natneg version")
         version = NatNegVersion(self.version)
-        if version == NatNegVersion.VERSION2:
+        if version in (NatNegVersion.VERSION1, NatNegVersion.VERSION2):
             self._configure_version2()
         elif version == NatNegVersion.VERSION3:
             self._validate_version3()
@@ -80,7 +81,7 @@ class NatProtocolHelper:
         required = (NatPortType.NN1, NatPortType.NN2)
 
         if not all(p in self.address_infos for p in required):
-            raise NatNegException("Incomplete version 2 init packets")
+            raise NatNegException("Incomplete legacy init packets")
 
         nn1 = self.address_infos[NatPortType.NN1]
         nn2 = self.address_infos[NatPortType.NN2]
@@ -88,11 +89,11 @@ class NatProtocolHelper:
         for info in self.address_infos.values():
             if (
                 info.cookie != nn1.cookie
-                or info.version != 2
+                or info.version != nn1.version
                 or info.client_index != nn1.client_index
                 or info.use_game_port != nn1.use_game_port
             ):
-                raise NatNegException("Inconsistent version 2 init packets")
+                raise NatNegException("Inconsistent legacy init packets")
 
         if nn1.use_game_port:
             endpoint = self.address_infos.get(NatPortType.GP)
@@ -119,7 +120,7 @@ class NatProtocolHelper:
         self.private_ip = nn2.private_ip
         self.private_port = nn2.private_port
 
-        # Version 2 observations do not establish NAT type.
+        # Legacy observations do not establish NAT type.
         self.nat_type = NatType.UNKNOWN
 
     def _validate_version3(self):

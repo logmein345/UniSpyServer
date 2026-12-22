@@ -90,20 +90,22 @@ class ConnectHandler(HandlerBase):
         else:
             self._is_valid = True
 
-        # Version 2: attempt direct UDP negotiation first.
-        if self._request.version == 2:
+        # Legacy versions: attempt direct UDP negotiation first.
+        if self._request.version in (1, 2):
             for infos in (init_infos_1, init_infos_2):
                 ports = {info.port_type for info in infos}
 
                 required = {NatPortType.NN1, NatPortType.NN2}
-                if self._request.use_game_port:
+                if any(info.use_game_port for info in infos):
                     required.add(NatPortType.GP)
 
                 if len(infos) < 3 or not required.issubset(ports):
                     self._is_valid = False
                     return
 
-                if any(info.version != 2 for info in infos):
+                if len({info.version for info in infos}) != 1 or any(
+                    info.version not in (1, 2) for info in infos
+                ):
                     self._is_valid = False
                     return
 
@@ -117,6 +119,8 @@ class ConnectHandler(HandlerBase):
 
             if (
                 current is None
+                or current.version != self._request.version
+                or current.use_game_port != self._request.use_game_port
                 or current.public_ip != self._request.client_ip
                 or current.public_port != self._request.client_port
             ):
@@ -126,7 +130,7 @@ class ConnectHandler(HandlerBase):
             self._strategy = NatStrategy.USE_PUBLIC_IP
 
             self.logger.info(
-                f"NAT v2 direct: cookie={self._request.cookie} "
+                f"NAT v{self._request.version} direct: cookie={self._request.cookie} "
                 f"index={self._request.client_index} "
                 f"peer={self._helper2.public_ip}:"
                 f"{self._helper2.public_port}"
