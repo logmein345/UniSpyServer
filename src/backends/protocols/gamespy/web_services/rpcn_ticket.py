@@ -69,9 +69,13 @@ def _verify_signature(
     signature: bytes,
     public_key_path: Path,
     openssl_binary: Path,
+    *,
+    digest: str = "sha224",
 ) -> None:
-    # RPCN publishes a secp224k1 key; use OpenSSL rather than implementing
-    # elliptic curve operations ourselves. Both paths are operator configuration.
+    # Use OpenSSL instead of custom elliptic curve operations. Both paths
+    # and the legacy protocol digest are selected by server code.
+    if digest not in ("sha224", "sha1"):
+        raise TicketError("unsupported verification digest")
     if not public_key_path.is_absolute() or not openssl_binary.is_absolute():
         raise TicketError("absolute trusted key and OpenSSL paths are required")
     if not public_key_path.is_file() or not openssl_binary.is_file():
@@ -82,7 +86,7 @@ def _verify_signature(
             signature_file.write_bytes(signature)
             result = subprocess.run(
                 [
-                    str(openssl_binary), "dgst", "-sha224", "-verify",
+                    str(openssl_binary), "dgst", f"-{digest}", "-verify",
                     str(public_key_path), "-signature", str(signature_file),
                 ],
                 input=signed_data,
