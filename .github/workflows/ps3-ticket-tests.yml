@@ -5,6 +5,8 @@ on:
     paths:
       - 'src/backends/protocols/gamespy/web_services/rpcn_ticket.py'
       - 'src/backends/tests/gamespy/web/test_rpcn_ticket.py'
+      - 'src/backends/protocols/gamespy/web_services/psn_ticket.py'
+      - 'src/backends/tests/gamespy/web/test_psn_ticket.py'
       - '.github/workflows/ps3-ticket-tests.yml'
   workflow_dispatch:
 
@@ -19,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check OpenSSL availability
         run: openssl version
-      - name: Test RPCN ticket verification
+      - name: Test RPCN and native PSN ticket verification
         env:
           PYTHONPATH: src
-        run: python3 -m unittest discover -s src/backends/tests/gamespy/web -p test_rpcn_ticket.py -v
+        run: python3 -m unittest discover -s src/backends/tests/gamespy/web -p 'test_*_ticket.py' -v
