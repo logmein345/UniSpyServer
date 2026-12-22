@@ -168,3 +168,10 @@ cython_debug/
 
 
 src/unispy
+
+# Local PostgreSQL TLS material must never be committed.
+/common/pg_certs/
+
+# Build manifests and reviewed dependency locks are source inputs.
+!src/requirements*.txt
+!.github/security/requirements*.txt
