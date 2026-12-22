@@ -1,0 +1,25 @@
+name: PS3 ticket verification
+
+on:
+  pull_request:
+    paths:
+      - 'src/backends/protocols/gamespy/web_services/rpcn_ticket.py'
+      - 'src/backends/tests/gamespy/web/test_rpcn_ticket.py'
+      - '.github/workflows/ps3-ticket-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rpcn-ticket:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check OpenSSL availability
+        run: openssl version
+      - name: Test RPCN ticket verification
+        env:
+          PYTHONPATH: src
+        run: python3 -m unittest discover -s src/backends/tests/gamespy/web -p test_rpcn_ticket.py -v
