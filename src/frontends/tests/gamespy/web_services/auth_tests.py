@@ -2,7 +2,7 @@ import unittest
 
 import responses
 
-from frontends.gamespy.protocols.web_services.modules.auth.contracts.requests import CreateUserAccountRequest, LoginProfileWithGameIdRequest, LoginPs3CertRequest, LoginRemoteAuthRequest, LoginUniqueNickRequest
+from frontends.gamespy.protocols.web_services.modules.auth.contracts.requests import CreateUserAccountRequest, LoginProfileWithGameIdRequest, LoginPs3CertRequest, LoginPs3CertWithGameIdRequest, LoginRemoteAuthRequest, LoginUniqueNickRequest
 
 LOGIN_PROFILE = """<?xml version="1.0" encoding="UTF-8"?><SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/"
     xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -33,8 +33,7 @@ LOGIN_PS3_CERT = """<?xml version="1.0" encoding="UTF-8"?>
                         <ns1:gameid>0</ns1:gameid>
                         <ns1:namespaceid>0</ns1:namespaceid>
                         <ns1:partnercode>0001</ns1:partnercode>
-                        <ns1:ps3sert>0</ns1:ps3sert>
-                        <ns1:npticket>0001</ns1:npticket>
+                        <ns1:npticket><ns1:Value>dGVzdC10aWNrZXQ=</ns1:Value></ns1:npticket>
                     </ns1:LoginPs3Cert>
                 </SOAP-ENV:Body>
             </SOAP-ENV:Envelope>"""
@@ -148,8 +147,14 @@ class AuthTests(unittest.TestCase):
         self.assertEqual(0, request.game_id)
         self.assertEqual(1, request.partner_code)
         self.assertEqual(0, request.namespace_id)
-        self.assertEqual("0", request.ps3_cert)
-        self.assertEqual("0001", request.npticket)
+        self.assertEqual("dGVzdC10aWNrZXQ=", request.npticket)
+
+    def test_login_ps3_cert_with_game_id(self):
+        raw = LOGIN_PS3_CERT.replace("LoginPs3Cert", "LoginPs3CertWithGameId")
+        request = LoginPs3CertWithGameIdRequest(raw)
+        request.parse()
+        self.assertEqual(0, request.game_id)
+        self.assertEqual("dGVzdC10aWNrZXQ=", request.npticket)
 
     def test_remote_auth(self):
         request = LoginRemoteAuthRequest(LOGIN_REMOTE_AUTH)
