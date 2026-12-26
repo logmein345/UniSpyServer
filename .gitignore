@@ -168,3 +168,6 @@ cython_debug/
 
 
 src/unispy
+
+# PostgreSQL TLS material belongs outside the checkout.
+/common/pg_certs/
