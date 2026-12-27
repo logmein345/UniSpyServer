@@ -1,0 +1,6 @@
+# These packages are not required by this project. A negative upper bound prevents their resolution.
+pymilvus<0
+milvus<0
+milvus-lite<0
+langchain-milvus<0
+milvus-haystack<0
