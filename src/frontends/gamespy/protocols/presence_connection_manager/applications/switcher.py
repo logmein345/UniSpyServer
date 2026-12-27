@@ -62,7 +62,8 @@ class Switcher(SwitcherBase):
             case RequestType.STATUSINFO:
                 return StatusInfoHandler(self._client, StatusInfoRequest(raw_request))
             case RequestType.INVITETO:
-                raise NotImplementedError(
-                    "InviteToHandler is not implemented.")
+                # SpyNode: tolerate unsupported invitation registration.
+                # No invitation is delivered or acknowledged.
+                return None
             case _:
                 return None

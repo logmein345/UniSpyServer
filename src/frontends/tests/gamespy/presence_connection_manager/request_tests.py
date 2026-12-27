@@ -83,6 +83,22 @@ class RequestTests(unittest.TestCase):
         )
         self.assertEqual(QuietModeType.SILENCE_NONE, request.quiet_mode_flags)
 
+
+    def test_login_without_quiet_flags(self) -> None:
+        raw = (
+            r"\login\\challenge\xxxx"
+            r"\user\testdriver@test@example.com"
+            r"\response\xxxxx\firewall\1\port\0"
+            r"\productid\1025\gamename\mclub3ps2"
+            r"\namespaceid\1\id\1\final" + "\\"
+        )
+        request = LoginRequest(raw)
+        request.parse()
+        self.assertEqual(
+            QuietModeType.SILENCE_NONE,
+            request.quiet_mode_flags
+        )
+
     def test_login_user(self) -> None:
         request = LoginRequest(LOGIN_USER)
         request.parse()
