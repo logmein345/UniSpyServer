@@ -163,8 +163,10 @@ class OthersRequest(RequestBase):
 
         try:
             self.profile_id = int(self._request_dict["profileid"])
+            self.namespace_id = int(self._request_dict["namespaceid"])
         except ValueError:
-            raise GPParseException("profileid is incorrect.")
+            raise GPParseException("profileid or namespaceid is incorrect.")
+        self.session_key = self._request_dict.get("sesskey", "")
 
 
 class SearchRequest(RequestBase):

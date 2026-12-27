@@ -169,6 +169,11 @@ class OthersHandler(HandlerBase):
     response: OthersResponse
 
     def _data_operate(self) -> None:
+        from backends.protocols.gamespy.presence_connection_manager.data import require_relationship_session
+        require_relationship_session(
+            self._request.profile_id, self._request.namespace_id,
+            self._request.session_key, self._session,
+        )
         self._data: list = data.get_friend_info_list(
             self._request.profile_id,
             self._request.namespace_id,
@@ -183,11 +188,11 @@ class OthersHandler(HandlerBase):
                 OthersResultData(
                     profile_id=item[0],
                     nick=item[1],
-                    uniquenick=item[2],
-                    lastname=item[3],
-                    firstname=item[4],
-                    user_id=item[5],
-                    email=item[6],
+                    uniquenick=item[2] or "",
+                    lastname="",
+                    firstname="",
+                    user_id=item[3],
+                    email="",
                 )
             )
         self._result = OthersResult(data=temp_list)

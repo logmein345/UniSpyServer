@@ -25,6 +25,7 @@ class AddBlockRequest(RequestBase):
 
 
 class BuddyListRequest(RequestBase):
+    session_key: str
     profile_id: int
     namespace_id: int
     raw_request: str | None = None
@@ -32,12 +33,14 @@ class BuddyListRequest(RequestBase):
 
 
 class BlockListRequest(RequestBase):
+    session_key: str
     profile_id: int
     namespace_id: int
     operation_id: int
 
 
 class AddBuddyRequest(RequestBase):
+    session_key: str
     profile_id: int
     target_id: int
     namespace_id: int
@@ -45,6 +48,7 @@ class AddBuddyRequest(RequestBase):
 
 
 class DelBuddyRequest(RequestBase):
+    session_key: str
     profile_id: int
     target_id: int
     namespace_id: int
