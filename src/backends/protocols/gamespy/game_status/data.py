@@ -49,12 +49,12 @@ def get_profile_id_by_token(token: str, session: Session) -> int:
 
 def get_profile_id_by_profile_id(profile_id: int, session: Session) -> int:
     assert isinstance(profile_id, int)
-    result = session.query(SubProfiles.profileid).where(
+    matches = session.query(SubProfiles.profileid).where(
         SubProfiles.profileid == profile_id).count()
-    if result != 1:
+    if matches != 1:
         raise GSException(f"There is no profile_id {profile_id} existed")
-    assert isinstance(result, int)
-    return result
+    # The count verifies the lookup; the protocol response needs the profile ID.
+    return profile_id
 
 
 def get_profile_id_by_cdkey(cdkey: str, nick_name: str, session: Session) -> int:
