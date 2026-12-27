@@ -200,6 +200,8 @@ class LoginRequest(RequestBase):
         if "quiet" in self._request_dict:
             quiet = int(self._request_dict["quiet"])
             self.quiet_mode_flags = QuietModeType(quiet)
+        else:
+            self.quiet_mode_flags = QuietModeType.SILENCE_NONE
 
 
 @final
