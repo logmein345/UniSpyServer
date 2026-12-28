@@ -12,6 +12,7 @@ from frontends.gamespy.library.abstractions.client import ClientBase
 from typing import final
 
 VERSION = 0.46
+_HEARTBEAT_TIMEOUT = (3, 5)  # connect and read timeouts, in seconds
 _SERVER_FULL_SHORT_NAME_MAPPING = MappingProxyType(
     {
         "PresenceConnectionManager": "PCM",
@@ -51,6 +52,7 @@ class ServiceBase:
         self.config = CONFIG.servers[config_name]
         self._network_server_cls = network_server_cls
         self._client_cls = client_cls
+        self._heartbeat_failed = False
         self._create_logger()
         self._create_network_server()
 
@@ -79,18 +81,25 @@ class ServiceBase:
     @staticmethod
     def get_data_from_backends(url: str, json_str: str):
         try:
-            # post our server config to backends to register
-            resp = requests.post(url=url, data=json_str)
-
-            data = resp.json()
-            if resp.status_code != 200:
-                raise UniSpyException(data["message"])
-            else:
-                return data
-        except requests.ConnectionError:
+            # A stalled backend must not block the heartbeat scheduler indefinitely.
+            resp = requests.post(url=url, data=json_str, timeout=_HEARTBEAT_TIMEOUT)
+        except requests.RequestException as exc:
             raise UniSpyException(
-                f"backend server: {CONFIG.backend.url} not available."
+                f"Backend heartbeat request failed ({type(exc).__name__})."
+            ) from exc
+
+        # Do not include backend response bodies in logs.
+        if resp.status_code != 200:
+            raise UniSpyException(
+                f"Backend heartbeat returned HTTP {resp.status_code}."
             )
+        try:
+            data = resp.json()
+        except ValueError as exc:
+            raise UniSpyException("Backend heartbeat returned invalid JSON.") from exc
+        if not isinstance(data, dict):
+            raise UniSpyException("Backend heartbeat returned an invalid response.")
+        return data
 
     @final
     def _heartbeat_to_backend(self, url: str, json_str: str):
@@ -124,7 +133,17 @@ class ServiceBase:
         the post task after network server launched
         call this function in server factory
         """
-        self._connect_to_backend()
+        try:
+            self._connect_to_backend()
+        except UniSpyException as exc:
+            # Returning normally keeps both run_all() and run_pending() alive.
+            # The existing 30-second schedule retries without a busy loop.
+            self._heartbeat_failed = True
+            self._logger.warn(f"Backend heartbeat failed; will retry: {exc.message}")
+        else:
+            if self._heartbeat_failed:
+                self._logger.info("Backend heartbeat recovered.")
+                self._heartbeat_failed = False
 
 
 class ServicesFactory:
