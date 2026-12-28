@@ -122,6 +122,10 @@ class BuddyListHandler(HandlerBase):
     response: BuddyListResponse
 
     def _data_operate(self) -> None:
+        data.require_relationship_session(
+            self._request.profile_id, self._request.namespace_id,
+            self._request.session_key, self._session,
+        )
         self.data = data.get_buddy_list(
             self._request.profile_id, self._request.namespace_id, self._session
         )
@@ -136,6 +140,10 @@ class BlockListHandler(HandlerBase):
     response: BlockListResponse
 
     def _data_operate(self) -> None:
+        data.require_relationship_session(
+            self._request.profile_id, self._request.namespace_id,
+            self._request.session_key, self._session,
+        )
         self.data = data.get_block_list(
             self._request.profile_id, self._request.namespace_id, self._session
         )
@@ -164,8 +172,13 @@ class DelBuddyHandler(HandlerBase):
     response: OKResponse
 
     def _data_operate(self) -> None:
+        data.require_relationship_session(
+            self._request.profile_id, self._request.namespace_id,
+            self._request.session_key, self._session,
+        )
         self.data = data.delete_friend_by_profile_id(
-            self._request.target_id, self._session
+            self._request.profile_id, self._request.target_id,
+            self._request.namespace_id, self._session
         )
 
 
@@ -174,6 +187,10 @@ class AddBuddyHandler(HandlerBase):
     response: OKResponse
 
     def _data_operate(self) -> None:
+        data.require_relationship_session(
+            self._request.profile_id, self._request.namespace_id,
+            self._request.session_key, self._session,
+        )
         data.add_friend_request(
             self._request.profile_id,
             self._request.target_id,

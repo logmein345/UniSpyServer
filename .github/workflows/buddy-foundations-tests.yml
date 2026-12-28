@@ -1,0 +1,35 @@
+name: Buddy foundations regression tests
+on:
+  pull_request:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  buddy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_USER: buddy_ci
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: buddy_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U buddy_ci -d buddy_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PYTHONPATH: src
+      BUDDY_TEST_POSTGRES: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r src/requirements.txt
+      - run: python -m unittest discover -s tests/regression -p test_buddy_foundations.py -v

@@ -44,6 +44,7 @@ class OthersListRequest(RequestBase):
 
 
 class OthersRequest(RequestBase):
+    session_key: str
     profile_id: int
     game_name: str
     namespace_id: int

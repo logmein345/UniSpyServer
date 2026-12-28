@@ -47,45 +47,50 @@ def update_online_time(ip: str, port: int, session: Session):
     session.commit()
 
 
-def delete_friend_by_profile_id(profile_id: int, session: Session):
-    friend = session.query(Friends).where(
-        Friends.friendid == profile_id).first()
-    if friend is None:
-        raise GPDatabaseException(
-            f"friend deletion have errors on profile id:{profile_id}"
-        )
-    else:
-        session.delete(friend)
-        session.commit()
+def require_relationship_session(
+    profile_id: int, namespace_id: int, session_key: str, session: Session
+) -> None:
+    """Fail closed for the legacy shared key and ambiguous session mappings.
+
+    The current PCM login does not issue unique persisted sessions. This is a
+    prerequisite for future routing, not a replacement for login authentication.
+    """
+    if not session_key or session_key == "1111":
+        raise GPException("An authenticated relationship session is required.")
+    matches = (
+        session.query(SubProfiles.profileid, SubProfiles.namespaceid)
+        .where(SubProfiles.session_key == session_key)
+        .limit(2)
+        .all()
+    )
+    if len(matches) != 1 or tuple(matches[0]) != (profile_id, namespace_id):
+        raise GPException("An authenticated relationship session is required.")
+
+
+def delete_friend_by_profile_id(
+    profile_id: int, target_id: int, namespace_id: int, session: Session
+):
+    """Delete only the caller's directed relationship, never a row primary key."""
+    deleted = session.query(Friends).where(
+        Friends.profileid == profile_id,
+        Friends.targetid == target_id,
+        Friends.namespaceid == namespace_id,
+    ).delete(synchronize_session=False)
+    if not deleted:
+        raise GPDatabaseException("Buddy relationship not found.")
+    session.commit()
 
 
 def get_blocked_profile_id_list(
     profile_id: int, namespace_id: int, session: Session
 ) -> list[int]:
-    result = (
-        session.query(Blocked.targetid)
-        .where(Blocked.profileid == profile_id, Blocked.namespaceid == namespace_id)
-        .all()
-    )
-    if TYPE_CHECKING:
-        result = cast(list[int], result)
-    return result
+    return get_block_list(profile_id, namespace_id, session)
 
 
 def get_friend_profile_id_list(
     profile_id: int, namespace_id: int, session: Session
 ) -> list[int]:
-    result = (
-        session.query(Friends.targetid)
-        .where(Friends.profileid == profile_id, Friends.namespaceid == namespace_id)
-        .all()
-    )
-    if TYPE_CHECKING:
-        result = cast(list[int], result)
-    return result
-
-
-# region Profile
+    return get_buddy_list(profile_id, namespace_id, session)
 
 
 def get_profile_infos(
@@ -365,35 +370,24 @@ def get_user_infos_by_authtoken(auth_token: str, session: Session) -> LoginData 
 
 
 def get_block_list(profile_id: int, namespace_id: int, session: Session) -> list[int]:
-    result = (
+    rows = (
         session.query(Blocked.targetid)
-        .where(
-            Blocked.namespaceid == namespace_id,
-            Blocked.profileid == profile_id,
-        )
-        .all()
+        .where(Blocked.namespaceid == namespace_id, Blocked.profileid == profile_id)
+        .distinct().order_by(Blocked.targetid).all()
     )
-    if TYPE_CHECKING:
-        result = cast(list[int], result)
-    return result
+    return [int(row[0]) for row in rows]
 
 
 # region Buddy
 
 
 def get_buddy_list(profile_id: int, namespace_id: int, session: Session) -> list[int]:
-    result = (
+    rows = (
         session.query(Friends.targetid)
-        .where(
-            Blocked.namespaceid == namespace_id,
-            Blocked.profileid == profile_id,
-        )
-        .all()
+        .where(Friends.namespaceid == namespace_id, Friends.profileid == profile_id)
+        .distinct().order_by(Friends.targetid).all()
     )
-    # assert isinstance(result, list)
-    if TYPE_CHECKING:
-        result = cast(list[int], result)
-    return result
+    return [int(row[0]) for row in rows]
 
 
 def update_block(
@@ -489,6 +483,18 @@ def update_subprofile_info(subprofile: SubProfiles, session: Session):
 def add_friend_request(
     profileid: int, targetid: int, namespace_id: int, reason: str, session: Session
 ) -> None:
+    if profileid == targetid or targetid <= 0:
+        raise GPAddBuddyException("Invalid buddy target.")
+    if not session.query(SubProfiles.profileid).where(
+        SubProfiles.profileid == targetid,
+        SubProfiles.namespaceid == namespace_id,
+    ).first():
+        raise GPAddBuddyException("Invalid buddy target.")
+    if targetid in get_buddy_list(profileid, namespace_id, session):
+        raise GPAddBuddyException("Already a buddy.")
+    if (targetid in get_block_list(profileid, namespace_id, session)
+            or profileid in get_block_list(targetid, namespace_id, session)):
+        raise GPAddBuddyException("Buddy request unavailable.")
     data = (
         session.query(FriendAddRequest)
         .where(

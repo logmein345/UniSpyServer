@@ -154,30 +154,21 @@ def get_nick_and_unique_nick_list(
 def get_friend_info_list(
     profile_id: int, namespace_id: int, game_name: str, session: Session
 ) -> list:
-    """
-    return [(profileid, nick, uniquenick, lastname, firstname, userid, email)]
-    """
-
-    result = (
-        session.query(
-            Profiles.profileid,
-            Profiles.nick,
-            SubProfiles.uniquenick,
-            Users.userid,
-            Users.email,
-        )
+    """Return directed buddy profile metadata; do not disclose account email."""
+    return (
+        session.query(Profiles.profileid, Profiles.nick, SubProfiles.uniquenick,
+                      Users.userid)
         .join(Users, Profiles.userid == Users.userid)
         .join(SubProfiles, Profiles.profileid == SubProfiles.profileid)
-        .join(Friends, Profiles.profileid == Friends.friendid)
-        # todo check whether friends table join is correct
+        .join(Friends, Profiles.profileid == Friends.targetid)
         .where(
             Friends.profileid == profile_id,
+            Friends.namespaceid == namespace_id,
             SubProfiles.namespaceid == namespace_id,
             SubProfiles.gamename == game_name,
         )
-        .all()
+        .distinct().order_by(Profiles.profileid).all()
     )
-    return result
 
 
 def get_matched_profile_info_list(
