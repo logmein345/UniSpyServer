@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING, Optional, cast
 from frontends.gamespy.library.abstractions.client import ClientBase
 from frontends.gamespy.library.abstractions.handler import CmdHandlerBase
 from frontends.gamespy.library.abstractions.switcher import SwitcherBase
-import xml.etree.ElementTree as ET
+from defusedxml.ElementTree import fromstring
 
 from frontends.gamespy.protocols.web_services.applications.client import Client
 from frontends.gamespy.protocols.web_services.aggregations.exceptions import WebException
@@ -24,7 +24,7 @@ class Switcher(SwitcherBase):
 
     def _process_raw_request(self) -> None:
         try:
-            name_node = ET.fromstring(self._raw_request)[0][0]
+            name_node = fromstring(self._raw_request)[0][0]
         except Exception as e:
             raise WebException(f"xml serialization failed: {str(e)}")
         if name_node is None:
