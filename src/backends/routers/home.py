@@ -89,5 +89,6 @@ def get_auth_token(request: RegisterRequest):
 
 
 if __name__ == "__main__":
+    import os
     uvicorn.run("backends.routers.home:app",
-                host="0.0.0.0", port=8080, reload=True)
+                host=os.getenv("UNISPY_BACKEND_HOST", "127.0.0.1"), port=8080, reload=True)
