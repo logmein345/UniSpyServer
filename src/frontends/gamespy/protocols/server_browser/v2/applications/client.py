@@ -1,4 +1,5 @@
 from typing import TYPE_CHECKING
+from threading import RLock
 from frontends.gamespy.library.abstractions.client import ClientBase, ClientInfoBase
 from frontends.gamespy.library.abstractions.connections import ConnectionBase
 from frontends.gamespy.library.abstractions.enctypt_base import EncryptBase
@@ -27,6 +28,12 @@ class Client(ClientBase):
         self.is_log_raw = True
         self.info = ClientInfo()
         self._receive_buffer = bytearray()
+        self._stream_lock = RLock()
+
+    def send(self, response):
+        # Serialize encryption and socket writes on this connection.
+        with self._stream_lock:
+            super().send(response)
 
     def on_received(self, buffer: bytes) -> None:
         if not isinstance(buffer, bytes):
@@ -59,7 +66,8 @@ class Client(ClientBase):
             )
             del self._receive_buffer[:packet_length]
 
-            super().on_received(packet)
+            with self._stream_lock:
+                super().on_received(packet)
 
 
     def _create_switcher(self, buffer: bytes) -> "SwitcherBase":

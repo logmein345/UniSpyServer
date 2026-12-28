@@ -34,6 +34,7 @@ class EnctypeX(EncryptBase):
         assert isinstance(secretKey, str)
         assert isinstance(clientChallenge, str)
         self._enc_params = EncryptionParameters()
+        self._header_pending = True
         self._clientChallenge = Byte.from_bytes(
             clientChallenge.encode("ascii"))
         self._serverChallenge = Byte.from_bytes(
@@ -152,9 +153,11 @@ class EnctypeX(EncryptBase):
         return data
 
     def encrypt(self, plain_text: bytes):
-        # skip first 14 bytes
-        head_buffer = plain_text[:14]
-        body_buffer = plain_text[14:]
+        # Only the initial response has a plaintext encryption header.
+        header_length = 14 if self._header_pending else 0
+        head_buffer = plain_text[:header_length]
+        body_buffer = plain_text[header_length:]
+        self._header_pending = False
         cipher_body = bytearray(body_buffer)
         for i in range(len(body_buffer)):
             c = self.byte_shift(Byte(body_buffer[i]))
