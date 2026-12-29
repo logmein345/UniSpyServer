@@ -89,5 +89,31 @@ jobs:
           cache: 'false'
           timeout: 10m
       - name: Fail for fixable high or critical container vulnerabilities
+        id: trivy-gate
         if: ${{ !cancelled() && steps.image.outcome == 'success' }}
         run: trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --timeout 10m "$IMAGE"
+
+      - name: Diagnose remaining Python image findings
+        if: ${{ failure() && matrix.build && steps.trivy-gate.outcome == 'failure' }}
+        run: |
+          docker run --rm --network none "$IMAGE" sh -c 'find /usr/local /usr/lib /opt \( -iname "*setuptools*.whl" -o -iname "*setuptools*.dist-info" -o -iname "*setuptools*.egg-info" \) -print'
+          trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --format json --list-all-pkgs --output "$RUNNER_TEMP/trivy-findings.json" --exit-code 0 --timeout 10m "$IMAGE"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          report = json.loads((Path(os.environ["RUNNER_TEMP"]) / "trivy-findings.json").read_text())
+          for result in report.get("Results", []):
+              for vuln in result.get("Vulnerabilities", []):
+                  print(json.dumps({
+                      "target": result.get("Target"),
+                      "id": vuln.get("VulnerabilityID"),
+                      "package": vuln.get("PkgName"),
+                      "version": vuln.get("InstalledVersion"),
+                      "path": vuln.get("PkgPath"),
+                      "layer": vuln.get("Layer"),
+                  }))
+              for pkg in result.get("Packages", []):
+                  if pkg.get("Name", "").lower() == "setuptools":
+                      print("setuptools package location:", json.dumps(pkg))
+          PY
