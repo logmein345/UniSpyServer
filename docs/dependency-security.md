@@ -22,7 +22,7 @@ The original two package pins were re-audited against the vulnerability database
 | PYSEC-2026-249 | CVE-2026-54283 | 1.3.1 |
 | PYSEC-2026-248 | CVE-2026-54282 | 1.3.0 |
 
-On 2026-12-29 a fresh Python 3.12 virtual environment with the proposed pins and their resolved dependencies passed `pip check` and `pip-audit` (no known vulnerabilities reported). Local regression results: 33 tests passed, 8 subtests passed; 12 PS3 ticket tests passed; 2 PS3 identity validation tests passed and 5 database-backed identity tests were skipped (no dedicated PostgreSQL instance). Docker and Trivy were unavailable locally; the image scan is delegated to GitHub CI. These results do not replace staged deployment tests.
+On 2026-12-29 a fresh Python 3.12 virtual environment with the proposed pins and their resolved dependencies passed `pip check` and `pip-audit` (no known vulnerabilities reported). Local regression results: 33 tests passed, 8 subtests passed; 12 PS3 ticket tests passed; 2 PS3 identity validation tests passed and 5 database-backed identity tests were skipped (no dedicated PostgreSQL instance). Docker and Trivy were unavailable locally; the image scan runs in GitHub CI. The first CI scan revealed six additional distinct advisories in pip 25.0.1 (the original production `pip freeze` omitted pip); the Dockerfile now upgrades pip to 26.3.1 before installing requirements. The first Trivy gate passed the application image and `redis:latest`, but flagged fixable high/critical findings in the upstream `postgres:14` and `redis:7-alpine` images. Keep these findings visible and address their image upgrades separately; this change does not modify database or Redis versions. These results do not replace staged deployment tests.
 
 Upstream references:
 
