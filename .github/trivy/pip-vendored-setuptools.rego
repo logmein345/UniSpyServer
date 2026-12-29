@@ -7,7 +7,7 @@ package trivy
 
 default ignore = false
 
-ignore if {
+ignore {
     input.VulnerabilityID == "CVE-2025-47273"
     input.PkgName == "setuptools"
     input.InstalledVersion == "70.3.0"
