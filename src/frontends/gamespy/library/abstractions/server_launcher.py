@@ -82,7 +82,11 @@ class ServiceBase:
     def get_data_from_backends(url: str, json_str: str):
         try:
             # A stalled backend must not block the heartbeat scheduler indefinitely.
-            resp = requests.post(url=url, data=json_str, timeout=_HEARTBEAT_TIMEOUT)
+            resp = requests.post(
+                url=url, data=json_str,
+                headers={"Content-Type": "application/json"},
+                timeout=_HEARTBEAT_TIMEOUT,
+            )
         except requests.RequestException as exc:
             raise UniSpyException(
                 f"Backend heartbeat request failed ({type(exc).__name__})."

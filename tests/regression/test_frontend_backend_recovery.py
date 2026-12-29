@@ -107,6 +107,7 @@ class FrontendRecoveryTests(TestCase):
             for call in post.call_args_list:
                 self.assertEqual(call.kwargs["timeout"], (3, 5))
                 self.assertEqual(call.kwargs["data"], '{"name":"one"}')
+                self.assertEqual(call.kwargs["headers"], {"Content-Type": "application/json"})
 
     def test_one_failed_service_does_not_skip_another(self):
         first = self.service("first")
